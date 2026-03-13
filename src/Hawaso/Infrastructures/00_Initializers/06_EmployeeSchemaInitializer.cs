@@ -1,5 +1,4 @@
-﻿using Azunt.BackgroundCheckManagement;
-using Azunt.Infrastructures.Employees;
+﻿using Azunt.Infrastructures.Employees;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -23,8 +22,6 @@ public static class EmployeeSchemaInitializer
 
         // forMaster: true 로 마스터 DB에만 적용 (필요 시 false 로 테넌트 확장 가능)
         InitializeEligibilityTypesTable(services, logger, forMaster: true);
-        InitializeBackgroundChecksTable(services, logger, forMaster: true);
-        InitializeBranchesTable(services, logger, forMaster: true);
     }
 
     /// <summary>
@@ -45,35 +42,6 @@ public static class EmployeeSchemaInitializer
         catch (Exception ex)
         {
             logger.LogError(ex, $"{target}의 EligibilityTypes 테이블 초기화 중 오류 발생");
-        }
-    }
-
-    private static void InitializeBackgroundChecksTable(IServiceProvider services, ILogger logger, bool forMaster)
-    {
-        string target = forMaster ? "마스터 DB" : "테넌트 DB";
-        try
-        {
-            BackgroundChecksTableBuilder.Run(services, forMaster);
-            logger.LogInformation($"{target}의 BackgroundChecks 테이블 초기화 완료");
-        }
-        catch (Exception ex)
-        {
-            logger.LogError(ex, $"{target}의 BackgroundChecks 테이블 초기화 중 오류 발생");
-        }
-    }
-
-    private static void InitializeBranchesTable(IServiceProvider services, ILogger logger, bool forMaster)
-    {
-        string target = forMaster ? "마스터 DB" : "테넌트 DB";
-
-        try
-        {
-            Azunt.BranchManagement.BranchesTableBuilder.Run(services, forMaster);
-            logger.LogInformation($"{target}의 Branches 테이블 초기화 완료");
-        }
-        catch (Exception ex)
-        {
-            logger.LogError(ex, $"{target}의 Branches 테이블 초기화 중 오류 발생");
         }
     }
 }

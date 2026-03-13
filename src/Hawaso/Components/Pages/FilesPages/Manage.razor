@@ -36,7 +36,7 @@
                     <thead class="thead-light">
                         <tr>
                             <th class="text-center text-nowrap" @onclick="SortByName" style="cursor: pointer;">
-                                Name <Azunt.Components.Sorting.SortOrderArrow SortColumn="Name" SortOrder="@sortOrder"></Azunt.Components.Sorting.SortOrderArrow>
+                                Name <Azunt.Web.Components.Pages.Files.Components.SortOrderArrow SortColumn="Name" SortOrder="@sortOrder" />
                             </th>
 
                             <th class="text-center">Download</th>
@@ -122,7 +122,7 @@
     </div>
 
     <div class="col-md-12">
-        <Azunt.Components.Search.SearchBox placeholder="Search Files..." SearchQueryChanged="Search" Engine="Azunt.Components.Search.SearchBox.DebounceEngine.Cts" />
+        <Azunt.Web.Components.Pages.Files.Components.SearchBox placeholder="Search Files..." SearchQueryChanged="Search" />
     </div>
 </div>
 

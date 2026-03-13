@@ -1,11 +1,7 @@
-﻿-- ===================================================================
--- Categories 테이블 생성
--- ===================================================================
-
---[1] 카테고리: 상품분류
+﻿--[1] 카테고리: 상품분류
 Create Table dbo.Categories
 (
-    CategoryId      Int Identity(1, 1) Not Null Primary Key,    -- 카테고리번호(Id, CategoryId, ...), 일련번호, GUID 
+    CategoryId      Int Identity(1, 1) Not Null Primary Key,    -- 카테고리번호
     CategoryName    NVarChar(50),                               -- 카테고리명
     --
     SuperCategory Int Null	                                    -- 부모카테고리번호(확장용): ParentId, ParentCategoryId로 이름 변경해도 무관

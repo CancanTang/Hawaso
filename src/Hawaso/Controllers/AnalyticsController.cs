@@ -1,18 +1,12 @@
-﻿namespace Hawaso.Controllers;
+﻿using Microsoft.AspNetCore.Mvc;
 
-public class AnalyticsController : Controller
+namespace Hawaso.Controllers
 {
-    private readonly ILogger<AnalyticsController> _logger;
-
-    public AnalyticsController(ILogger<AnalyticsController> logger)
+    public class AnalyticsController : Controller
     {
-        _logger = logger;
-    }
-
-    public IActionResult Index()
-    {
-        _logger.LogInformation("Analytics Index page visited at {Time}", DateTime.UtcNow);
-
-        return View();
+        public IActionResult Index()
+        {
+            return View();
+        }
     }
 }

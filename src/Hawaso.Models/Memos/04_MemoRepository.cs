@@ -750,7 +750,7 @@ namespace Hawaso.Models
             }
             #endregion
 
-            if (from != DateTime.MinValue && to != DateTime.MinValue)
+            if (from != null && to != null)
             {
                 items = items.Where(it => (it.PostDate == null) || it.PostDate >= from && it.PostDate <= to);
             }

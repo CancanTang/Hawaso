@@ -1,4 +1,4 @@
-﻿using Azunt.DivisionManagement;
+﻿using Domain.Entities;
 
 namespace Hawaso.Web.Components.Pages.DivisionPages.Models
 {

@@ -1,123 +1,59 @@
-﻿// Open XML SDK
-using DocumentFormat.OpenXml;
-using DocumentFormat.OpenXml.Packaging;
-using DocumentFormat.OpenXml.Spreadsheet;
-using System.Globalization;
+﻿using Microsoft.AspNetCore.Authorization;
+using OfficeOpenXml;
+using OfficeOpenXml.Style;
+using System.Drawing;
 using VisualAcademy.Models.Departments;
 
-namespace Hawaso.Apis.Departments
+namespace Hawaso.Apis.Departments;
+
+[Authorize(Roles = "Administrators")]
+public class DepartmentDownloadController : Controller
 {
-    [Authorize(Roles = "Administrators")]
-    public class DepartmentDownloadController : Controller
+    private readonly IDepartmentRepository _repository;
+
+    public DepartmentDownloadController(IDepartmentRepository repository) => _repository = repository;
+
+    /// <summary>
+    /// 엑셀 파일 강제 다운로드 기능(/ExcelDown)
+    /// </summary>
+    public async Task<IActionResult> ExcelDown()
     {
-        private readonly IDepartmentRepository _repository;
+        var results = await _repository.GetAllAsync(0, 100);
 
-        public DepartmentDownloadController(IDepartmentRepository repository) => _repository = repository;
+        var models = results.Records.ToList();
 
-        /// <summary>
-        /// 엑셀 파일 강제 다운로드 기능(/Departments/ExcelDown)
-        /// </summary>
-        [HttpGet("/Departments/ExcelDown")]
-        public async Task<IActionResult> ExcelDown()
+        if (models != null)
         {
-            var results = await _repository.GetAllAsync(0, 100);
-
-            var models = (results.Records ?? Enumerable.Empty<DepartmentModel>()).ToList();
-            if (models.Count == 0)
-                return NotFound("No department records found.");
-
-            byte[] bytes;
-            using (var ms = new MemoryStream())
+            using (var package = new ExcelPackage())
             {
-                using (var doc = SpreadsheetDocument.Create(ms, SpreadsheetDocumentType.Workbook, true))
-                {
-                    var wbPart = doc.AddWorkbookPart();
-                    wbPart.Workbook = new Workbook();
+                var worksheet = package.Workbook.Worksheets.Add("Departments");
 
-                    var wsPart = wbPart.AddNewPart<WorksheetPart>();
-                    var sheetData = new SheetData();
-                    wsPart.Worksheet = new Worksheet(sheetData);
+                var tableBody = worksheet.Cells["B2:B2"].LoadFromCollection(
+                    from m in models select new { m.Id, m.Name, CreatedAt = m.CreatedAt.LocalDateTime.ToString(), m.Active, m.CreatedBy }
+                    , true);
 
-                    var sheets = wbPart.Workbook.AppendChild(new Sheets());
-                    sheets.Append(new Sheet
-                    {
-                        Id = wbPart.GetIdOfPart(wsPart),
-                        SheetId = 1U,
-                        Name = "Departments"
-                    });
+                var uploadCol = tableBody.Offset(1, 1, models.Count, 1);
 
-                    // Header (A1~E1)
-                    uint headerRowIndex = 1;
-                    var headerRow = new Row { RowIndex = headerRowIndex };
-                    sheetData.Append(headerRow);
+                // 그라데이션 효과 부여 
+                var rule = uploadCol.ConditionalFormatting.AddThreeColorScale();
+                rule.LowValue.Color = Color.SkyBlue;
+                rule.MiddleValue.Color = Color.White;
+                rule.HighValue.Color = Color.Red;
 
-                    string[] headers = { "Id", "Name", "CreatedAt", "Active", "CreatedBy" };
-                    for (int i = 0; i < headers.Length; i++)
-                    {
-                        headerRow.Append(TextCell(Ref(i + 1, (int)headerRowIndex), headers[i]));
-                    }
+                var header = worksheet.Cells["B2:F2"];
+                worksheet.DefaultColWidth = 25;
+                //worksheet.Cells[3, 2, models.Count + 2, 2].Style.Numberformat.Format = "yyyy MMM d DDD";
+                tableBody.Style.HorizontalAlignment = ExcelHorizontalAlignment.Left;
+                tableBody.Style.Fill.PatternType = ExcelFillStyle.Solid;
+                tableBody.Style.Fill.BackgroundColor.SetColor(Color.WhiteSmoke);
+                tableBody.Style.Border.BorderAround(ExcelBorderStyle.Medium);
+                header.Style.Font.Bold = true;
+                header.Style.Font.Color.SetColor(Color.White);
+                header.Style.Fill.BackgroundColor.SetColor(Color.DarkBlue);
 
-                    // Data (from A2)
-                    uint rowIndex = 2;
-                    foreach (var m in models)
-                    {
-                        var row = new Row { RowIndex = rowIndex };
-                        sheetData.Append(row);
-
-                        var values = new[]
-                        {
-                            m.Id.ToString(CultureInfo.InvariantCulture),
-                            m.Name ?? string.Empty,
-                            m.CreatedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture),
-                            (m.Active ?? false).ToString(),
-                            m.CreatedBy ?? string.Empty
-                        };
-
-                        for (int i = 0; i < values.Length; i++)
-                        {
-                            row.Append(TextCell(Ref(i + 1, (int)rowIndex), values[i]));
-                        }
-
-                        rowIndex++;
-                    }
-
-                    wsPart.Worksheet.Save();
-                    wbPart.Workbook.Save();
-                }
-
-                bytes = ms.ToArray();
+                return File(package.GetAsByteArray(), "application/octet-stream", $"{DateTime.Now.ToString("yyyyMMddhhmmss")}_Departments.xlsx");
             }
-
-            var fileName = $"{DateTime.Now:yyyyMMddHHmmss}_Departments.xlsx";
-            return File(
-                bytes,
-                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                fileName
-            );
         }
-
-        // ===== OpenXML helpers =====
-        private static Cell TextCell(string cellRef, string text) =>
-            new Cell
-            {
-                CellReference = cellRef,
-                DataType = CellValues.String,
-                CellValue = new CellValue(text ?? string.Empty)
-            };
-
-        private static string Ref(int col1Based, int row) => $"{ColName(col1Based)}{row}";
-
-        private static string ColName(int index)
-        {
-            var dividend = index; // 1 -> A
-            string col = string.Empty;
-            while (dividend > 0)
-            {
-                var modulo = (dividend - 1) % 26;
-                col = (char)('A' + modulo) + col;
-                dividend = (dividend - modulo) / 26;
-            }
-            return col;
-        }
+        return Redirect("/");
     }
 }

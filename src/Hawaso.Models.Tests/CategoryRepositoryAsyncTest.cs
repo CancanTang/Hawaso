@@ -60,8 +60,7 @@ namespace DotNetSaleCore.Models.Tests
             {
                 var repository = new CategoryRepository(context, factory);
                 var models = await repository.GetAllAsync();
-                //Assert.AreEqual(3, models.Count);
-                Assert.HasCount(3, models);
+                Assert.AreEqual(3, models.Count);
             }
 
             //[3] GetByIdAsync() Method Test
@@ -73,8 +72,7 @@ namespace DotNetSaleCore.Models.Tests
             {
                 var repository = new CategoryRepository(context, factory);
                 var model = await repository.GetByIdAsync(2);
-                //Assert.IsTrue(model.CategoryName.Contains("책"));
-                Assert.Contains("책", model.CategoryName);
+                Assert.IsTrue(model.CategoryName.Contains("책"));
                 Assert.AreEqual("[2] 책", model.CategoryName);
             }
 

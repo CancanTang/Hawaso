@@ -6,19 +6,19 @@ namespace Hawaso.Pages.Categories.Components;
 public partial class CategoryEditorForm
 {
     [Parameter]
-    public RenderFragment EditorFormTitle { get; set; } = default!;
+    public RenderFragment EditorFormTitle { get; set; }
 
     [Parameter]
-    public Category Model { get; set; } = default!;
+    public Category Model { get; set; }
 
     [Parameter]
-    public Action SaveOrUpdated { get; set; } = default!; // EventCallback<bool> 
+    public Action SaveOrUpdated { get; set; } // EventCallback<bool> 
 
     [Parameter]
     public EventCallback<bool> ChangeCallback { get; set; }
 
     [Inject]
-    public ICategoryRepository CategoryRepositoryAsync { get; set; } = default!;
+    public ICategoryRepository CategoryRepositoryAsync { get; set; }
 
     public bool IsShow { get; set; }
 
@@ -31,14 +31,13 @@ public partial class CategoryEditorForm
         if (Model.CategoryId == 0)
         {
             await CategoryRepositoryAsync.AddAsync(Model);
-            SaveOrUpdated?.Invoke();
+            SaveOrUpdated?.Invoke(); 
         }
         else
         {
-            await CategoryRepositoryAsync.EditAsync(Model);
+            await CategoryRepositoryAsync.EditAsync(Model); 
             await ChangeCallback.InvokeAsync(true);
         }
-
         IsShow = false;
     }
 }

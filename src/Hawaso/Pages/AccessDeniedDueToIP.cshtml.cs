@@ -1,15 +1,17 @@
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 
-namespace Hawaso.Pages;
-
-[AllowAnonymous]
-public class AccessDeniedDueToIPModel : PageModel
+namespace Hawaso.Pages
 {
-    public string ClientIp { get; set; } = string.Empty;
-
-    public void OnGet()
+    [AllowAnonymous]
+    public class AccessDeniedDueToIPModel : PageModel
     {
-        ClientIp = HttpContext.Connection.RemoteIpAddress?.ToString() ?? "Unknown";
-        ViewData["ClientIp"] = ClientIp;
+        public string ClientIp { get; set; }
+
+        public void OnGet()
+        {
+            ClientIp = HttpContext.Connection.RemoteIpAddress?.ToString();
+            ViewData["ClientIp"] = ClientIp;
+        }
     }
 }

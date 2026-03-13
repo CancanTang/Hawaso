@@ -62,9 +62,7 @@ namespace MachineTypeApp.Models.Tests
             {
                 var repository = new MachineTypeRepository(context);
                 var models = await repository.GetMachineTypesAsync();
-                
-                //Assert.AreEqual(3, models.Count); // true
-                Assert.HasCount(3, models); // true
+                Assert.AreEqual(3, models.Count); // true
             }
 
             //[3] GetByIdAsync() Method Test
@@ -76,8 +74,7 @@ namespace MachineTypeApp.Models.Tests
             {
                 var repository = new MachineTypeRepository(context);
                 var model = await repository.GetMachineTypeAsync(2);
-                //Assert.IsTrue(model.Name.Contains("Machine Type"));
-                Assert.Contains("Machine Type", model.Name);
+                Assert.IsTrue(model.Name.Contains("Machine Type"));
                 Assert.AreEqual("[2] Machine Type", model.Name);
             }
 

@@ -2,8 +2,7 @@
 
 namespace Hawaso.Web.Components.Pages.VendorPages.Models
 {
-    public class VendorPermanentDeleteDbContextFactory
-        : IDbContextFactory<VendorPermanentDeleteDbContext>
+    public class VendorPermanentDeleteDbContextFactory : IDbContextFactory<VendorPermanentDeleteDbContext>
     {
         private readonly IConfiguration _configuration;
 
@@ -12,16 +11,14 @@ namespace Hawaso.Web.Components.Pages.VendorPages.Models
             _configuration = configuration;
         }
 
-        public VendorPermanentDeleteDbContext CreateDbContext(string? connectionString)
+        public VendorPermanentDeleteDbContext CreateDbContext(string connectionString)
         {
-            connectionString ??=
-                _configuration.GetConnectionString("TenantDbConnection")
-                ?? throw new InvalidOperationException(
-                    "TenantDbConnection connection string is not configured.");
+            if (string.IsNullOrWhiteSpace(connectionString))
+            {
+                connectionString = _configuration.GetConnectionString("TenantDbConnection");
+            }
 
-            var optionsBuilder =
-                new DbContextOptionsBuilder<VendorPermanentDeleteDbContext>();
-
+            var optionsBuilder = new DbContextOptionsBuilder<VendorPermanentDeleteDbContext>();
             optionsBuilder.UseSqlServer(connectionString);
 
             return new VendorPermanentDeleteDbContext(optionsBuilder.Options);
@@ -29,7 +26,8 @@ namespace Hawaso.Web.Components.Pages.VendorPages.Models
 
         public VendorPermanentDeleteDbContext CreateDbContext()
         {
-            return CreateDbContext(null);
+            var defaultConnectionString = _configuration.GetConnectionString("TenantDbConnection");
+            return CreateDbContext(defaultConnectionString);
         }
     }
 }

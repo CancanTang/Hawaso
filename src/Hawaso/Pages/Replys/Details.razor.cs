@@ -13,7 +13,7 @@ public partial class Details
 
     #region Injectors
     [Inject]
-    public IReplyRepository RepositoryReference { get; set; } = default!;
+    public IReplyRepository RepositoryReference { get; set; }
     #endregion
 
     #region Properties

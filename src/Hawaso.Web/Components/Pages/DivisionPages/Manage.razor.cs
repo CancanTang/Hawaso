@@ -160,6 +160,7 @@ public partial class Manage : ComponentBase
     protected async void CreateOrEdit()
     {
         EditorFormReference.Hide();
+        this.model = null;
         this.model = new DivisionModel();
 
         await DisplayData();
@@ -312,7 +313,7 @@ public partial class Manage : ComponentBase
         var authState = await AuthenticationStateProviderRef.GetAuthenticationStateAsync();
         var user = authState.User;
 
-        if (user?.Identity?.IsAuthenticated == true)
+        if (user.Identity.IsAuthenticated)
         {
             //var currentUser = await UserManagerRef.GetUserAsync(user);
             //UserId = currentUser.Id;

@@ -1,24 +1,10 @@
-﻿using Azunt.EmployeeManagement;
-using Azunt.Endpoints;
-using Azunt.FileManagement;
+﻿using Azunt.Services;
 using Azunt.Infrastructures;
-using Azunt.Models.Enums;
-using Azunt.NoteManagement;
-using Azunt.ReasonManagement;
-using Azunt.ResourceManagement;
-using Azunt.Services;
-using Azunt.Services.Terminology;
-using Azunt.TenantSettingManagement;
-using Azunt.Web.Components.Pages.Notes.Services;
-using Azunt.Web.Infrastructure.Extensions;
-using Azunt.Web.Policies;
-using Azunt.Web.Settings;
 using Blazored.Toast;
 using Dalbodre.Infrastructures.Cores;
 using DotNetNote.Models;
 using DotNetSaleCore.Models;
 using Hawaso.Areas.Identity;
-using Hawaso.Endpoints;
 using Hawaso.Extensions.BriefingLogs;
 using Hawaso.Extensions.Libraries;
 using Hawaso.Extensions.Memos;
@@ -34,31 +20,27 @@ using Hawaso.Web.Components.Pages.VendorPages.Models;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Components.Authorization;
-using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Hosting;
-using Microsoft.Extensions.Options;
 using Microsoft.FluentUI.AspNetCore.Components;
 using NoticeApp.Models;
 using ReplyApp.Managers;
-using Serilog;
-using Serilog.Sinks.MSSqlServer;
-using Stripe;
-using System.Net.Http.Headers;
-using System.Security.Claims;
 using VisualAcademy;
 using VisualAcademy.Components.Pages.ApplicantsTransfers;
 using VisualAcademy.Models.BannedTypes;
 using VisualAcademy.Models.Departments;
 using VisualAcademy.Models.Replys;
+using System.Security.Claims;
+using Azunt.FileManagement;
+using Azunt.ReasonManagement;
+using Azunt.Models.Enums;
 
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
 
-builder.Services.Configure<StripeSettings>(builder.Configuration.GetSection("Stripe"));
 
-QuestPDF.Settings.License = QuestPDF.Infrastructure.LicenseType.Community;
+
 
 #region GlobalAdministrators Policy 설정
 // GlobalAdministrators 이메일 목록 읽기
@@ -66,6 +48,9 @@ QuestPDF.Settings.License = QuestPDF.Infrastructure.LicenseType.Community;
 // - 값이 없으면 빈 리스트로 초기화하여 NullReferenceException을 방지합니다.
 var globalAdminEmails = builder.Configuration.GetSection("AuthorizationSettings:GlobalAdministrators").Get<List<string>>() ?? new List<string>();
 #endregion
+
+
+
 
 #region Authorization Policy Configuration
 // 정책 기반 권한 설정
@@ -101,15 +86,12 @@ builder.Services.AddAuthorization(options =>
 });
 #endregion
 
+
+
+
 var services = builder.Services;
 var Configuration = builder.Configuration;
 
-#region Terminology
-// Terminology 설정 바인딩
-builder.Services.Configure<TerminologySettings>(builder.Configuration);
-// Terminology 서비스 등록
-builder.Services.AddSingleton<ITerminologyService, TerminologyService>();
-#endregion
 
 builder.Services.AddHttpContextAccessor(); //[1] services.AddHttpContextAccessor();
 
@@ -132,51 +114,15 @@ services.Configure<IdentityOptions>(options =>
     options.Password.RequiredLength = 4;
 });
 
-
-
 services.ConfigureApplicationCookie(options =>
 {
     options.AccessDeniedPath = "/Identity/Account/AccessDenied";
-
-    // 로그인 유지 시간: 30분
-    options.ExpireTimeSpan = TimeSpan.FromMinutes(30);
-
+    options.ExpireTimeSpan = TimeSpan.FromMinutes(15);
     options.LoginPath = "/Identity/Account/Login";
     options.LogoutPath = "/Identity/Account/Logout";
     options.ReturnUrlParameter = CookieAuthenticationDefaults.ReturnUrlParameter;
-
-    // SlidingExpiration = true 이면
-    //    - 사용자가 30분 안에 계속 요청을 보내면 만료 시간이 밀립니다 (30분 "무활동" 시 로그아웃)
-    //    - 정확히 로그인 후 30분에 무조건 끊고 싶으면 false 로 바꾸면 됩니다.
     options.SlidingExpiration = true;
-
-    // 1) 리다이렉트 커스터마이징 (/auth/ping은 401만)
-    options.Events.OnRedirectToLogin = context =>
-    {
-        if (context.Request.Path.StartsWithSegments("/auth/ping"))
-        {
-            context.Response.StatusCode = StatusCodes.Status401Unauthorized;
-            return Task.CompletedTask;
-        }
-
-        context.Response.Redirect(context.RedirectUri);
-        return Task.CompletedTask;
-    };
-
-    // 2) 쿠키 재발급(슬라이딩) 커스터마이징
-    options.Events.OnValidatePrincipal = context =>
-    {
-        // /auth/ping 에 대해서는 SlidingExpiration으로 인한 재발급(갱신)을 막는다
-        if (context.Request.Path.StartsWithSegments("/auth/ping"))
-        {
-            context.ShouldRenew = false;   // 여기 포인트
-        }
-
-        return Task.CompletedTask;
-    };
 });
-
-
 
 services.AddTransient<Microsoft.AspNetCore.Identity.UI.Services.IEmailSender, Hawaso.Areas.Identity.Services.EmailSender>();
 
@@ -191,8 +137,6 @@ services.AddCors(options =>
     options.AddPolicy("AllowAnyOrigin",
         builder => builder.AllowAnyOrigin().AllowAnyMethod().AllowAnyHeader());
 });
-
-
 
 // HttpClient 등록
 // HttpClient 인스턴스를 DI(Dependency Injection) 컨테이너에 등록하여 재사용성을 높임
@@ -215,7 +159,7 @@ services.Configure<DotNetNoteSettings>(Configuration.GetSection("DotNetNoteSetti
 
 services.AddDbContext<DotNetNoteContext>(options =>
     options.UseSqlServer(Configuration.GetConnectionString("DefaultConnection")));
-services.AddDbContext<DotNetNote.Models.NoteDbContext>(options =>
+services.AddDbContext<NoteDbContext>(options =>
     options.UseSqlServer(Configuration.GetConnectionString("DefaultConnection")));
 
 #region Changes 테이블 생성 
@@ -225,16 +169,10 @@ services.AddDbContext<DotNetNote.Models.NoteDbContext>(options =>
 
 
 #region DailyLogs 테이블 생성 및 컬럼 확인
-var dailyLogsConnectionString =
-    Configuration.GetConnectionString("DefaultConnection")
-    ?? throw new InvalidOperationException(
-        "Connection string 'DefaultConnection' is not configured.");
-
-var dailyLogsTableEnhancer =
-    new DailyLogsTableEnhancer(dailyLogsConnectionString);
-
+var dailyLogsTableEnhancer = new DailyLogsTableEnhancer(Configuration.GetConnectionString("DefaultConnection"));
 dailyLogsTableEnhancer.EnsureDailyLogsTable();
 #endregion
+
 
 
 // 의존성 주입 컨테이너 설정
@@ -249,7 +187,7 @@ void DependencyInjectionContainer(IServiceCollection services)
 {
     services.AddSingleton<IConfiguration>(Configuration);
 
-    services.AddTransient<Hawaso.Models.Notes.INoteRepository, Hawaso.Models.Notes.NoteRepository>();
+    services.AddTransient<INoteRepository, NoteRepository>();
     services.AddTransient<INoteCommentRepository, NoteCommentRepository>();
 
     services.AddDbContext<HawasoDbContext>(options =>
@@ -288,13 +226,6 @@ void DependencyInjectionContainer(IServiceCollection services)
 
     services.AddDependencyInjectionContainerForReasonApp(connectionString, RepositoryMode.EfCore);
     services.AddTransient<ReasonAppDbContextFactory>();
-
-
-    #region ResourceManagement 
-    // Resource 모듈 등록
-    services.AddDependencyInjectionContainerForResourceApp(connectionString, Azunt.Models.Enums.RepositoryMode.EfCore);
-    services.AddTransient<ResourceAppDbContextFactory>();
-    #endregion
 }
 
 // DotNetSaleCore 관련 의존성 주입
@@ -347,106 +278,7 @@ builder.Services.AddTransient<FileAppDbContextFactory>();
 builder.Services.AddScoped<IFileStorageService, Azunt.Web.Components.Pages.FilesPages.Services.AzureBlobStorageService>();
 
 
-
-#region NoteManagement
-builder.Services.AddDependencyInjectionContainerForNoteApp(connectionString, Azunt.Models.Enums.RepositoryMode.EfCore);
-builder.Services.AddTransient<Azunt.NoteManagement.NoteDbContextFactory>();
-builder.Services.AddScoped<Azunt.NoteManagement.INoteStorageService, NoOpNoteStorageService>();
-#endregion
-
-
-
-// 최신 권장 방식: HttpClientFactory 등록
-builder.Services.AddHttpClient("egress-ip", client =>
-{
-    client.Timeout = TimeSpan.FromSeconds(5);
-    client.DefaultRequestHeaders.UserAgent.ParseAdd("Azunt-EgressIp/1.0");
-    client.DefaultRequestHeaders.Accept.Clear();
-    client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("text/plain"));
-});
-
-
-#region Background Service
-// appsettings.json 바인딩
-builder.Services.Configure<BackgroundScreeningOptions>(
-    builder.Configuration.GetSection("BackgroundScreening"));
-
-// 정책 서비스 DI 
-builder.Services.AddScoped<IBackgroundScreeningPolicy, BackgroundScreeningPolicy>();
-#endregion
-
-
-
-// 기본 연결 문자열로 모듈 등록 (Service/DbContextFactory 등)
-builder.Services.AddTenantSettingsModule(builder.Configuration);
-
-// 공통 DI 묶음
-builder.Services.AddAzuntWeb(builder.Configuration);
-
-
-
-
-
-#region Serilog
-// 1. Serilog 컬럼 옵션 정의
-var columnOptions = new ColumnOptions
-{
-    Store = new List<StandardColumn>
-            {
-                StandardColumn.Message,
-                StandardColumn.MessageTemplate,
-                StandardColumn.Level,
-                StandardColumn.TimeStamp,
-                StandardColumn.Exception,
-                StandardColumn.Properties
-            }
-};
-
-// 2. Serilog 로거 구성
-Serilog.Log.Logger = new LoggerConfiguration()
-    .MinimumLevel.Debug()
-    .WriteTo.Console()
-    .WriteTo.MSSqlServer(
-        connectionString: builder.Configuration.GetConnectionString("DefaultConnection"),
-        sinkOptions: new MSSqlServerSinkOptions
-        {
-            TableName = "AppLogs",
-            AutoCreateSqlTable = true // 이미 테이블이 존재하므로 false
-        },
-        restrictedToMinimumLevel: Serilog.Events.LogEventLevel.Error,
-        columnOptions: columnOptions
-    )
-    .Enrich.FromLogContext()
-    .CreateLogger();
-
-// 3. ASP.NET Core 로깅 시스템에 Serilog를 등록
-builder.Host.UseSerilog();
-#endregion
-
-
-
-builder.Services.AddDbContext<Azunt.Data.LogsDbContext>(opt =>
-    opt.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
-
-
-
 var app = builder.Build();
-
-
-
-
-
-// -------------------------------------------------
-// 2) Stripe SecretKey 전역 설정 (StripeConfiguration.ApiKey)
-// -------------------------------------------------
-using (var scope = app.Services.CreateScope())
-{
-var stripeOptions = scope.ServiceProvider
-    .GetRequiredService<IOptions<StripeSettings>>().Value;
-
-StripeConfiguration.ApiKey = stripeOptions.SecretKey;
-}
-
 
 
 
@@ -483,28 +315,19 @@ catch (Exception)
 if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler("/Error");
-    app.UseHsts(); // 브라우저에 HTTPS만 사용하도록 지시하는 보안 헤더 추가
+    app.UseHsts();
 }
 
-app.UseHttpsRedirection(); // HTTP 요청을 HTTPS로 자동 리디렉션
+app.UseHttpsRedirection();
 
-// wwwroot 정적 파일(css, js, 이미지 등) 사용
 app.UseStaticFiles();
 
-// Endpoint 라우팅 활성화
 app.UseRouting();
 
-// CORS 정책 적용 (외부 도메인 요청 허용 정책)
-app.UseCors("AllowAnyOrigin");
-
-// 인증 처리 (로그인 여부 확인)
 app.UseAuthentication();
-
-// 권한 검사 (Role, Policy 등)
 app.UseAuthorization();
 
-
-
+app.UseCors("AllowAnyOrigin");
 
 // Configure the HTTP request pipeline.
 app.MapControllerRoute(
@@ -591,15 +414,7 @@ if (DateTime.Now < (new DateTime(2025, 2, 10)))
 
 
 // Create AllowedIPRanges table in the default database
-var defaultDbConnectionString =
-    Configuration.GetConnectionString("DefaultConnection")
-    ?? throw new InvalidOperationException(
-        "Connection string 'DefaultConnection' is not configured.");
-
-var defaultSchemaEnhancer =
-    new All.Infrastructures.Cores.DefaultSchemaEnhancerCreateAllowedIPRangesTable(
-        defaultDbConnectionString);
-
+var defaultSchemaEnhancer = new All.Infrastructures.Cores.DefaultSchemaEnhancerCreateAllowedIPRangesTable(Configuration.GetConnectionString("DefaultConnection"));
 defaultSchemaEnhancer.EnhanceDefaultDatabase();
 
 
@@ -615,9 +430,6 @@ defaultSchemaEnhancer.EnhanceDefaultDatabase();
 
 
 
-#region Minimal API - GET /api/foo
-
-// minimal-api-getting-started Program 파일에서 Foo 이름의 Minimal API 만들고 테스트하기: https://youtu.be/DROgDGtGdYU
 app.MapGet("api/foo", () =>
 {
     return new[]
@@ -627,68 +439,9 @@ app.MapGet("api/foo", () =>
     };
 });
 
-#endregion
-
-
-
-// 엔드포인트 등록
-app.MapIsoCountriesEndpoint();
-
-
-// Diagnostics 엔드포인트 매핑
-app!.MapDiagnosticsEndpoints();
-
-
-
-
-
-
-
-#region Employees 테이블 초기화/보강 및 시드
-try
-{
-    var cfg = app.Services.GetRequiredService<IConfiguration>();
-    var employeesSection = cfg.GetSection("Database:Initializers")
-                              .GetChildren()
-                              .FirstOrDefault(x =>
-                                  string.Equals(x["Name"], "Employees", StringComparison.OrdinalIgnoreCase));
-
-    if (employeesSection != null)
-    {
-        bool forMaster = bool.TryParse(employeesSection["ForMaster"], out var fm) ? fm : false;
-        bool enableSeeding = bool.TryParse(employeesSection["EnableSeeding"], out var es) ? es : false;
-
-        EmployeesTableBuilder.Run(app.Services, forMaster: forMaster, enableSeeding: enableSeeding);
-
-        Console.WriteLine(
-            $"Employees table initialization finished. Target={(forMaster ? "Master" : "Tenants")}, Seed={enableSeeding}"
-        );
-    }
-    else
-    {
-        Console.WriteLine("Employees initializer not configured in Database:Initializers. Skipped.");
-    }
-}
-catch (Exception ex)
-{
-    Console.WriteLine($"Employees table initialization failed: {ex.Message}");
-}
-#endregion
-
-
-
-
-
-// Minimal APIs
-app.MapAzuntMinimalApis();
-
 
 
 app.Run();
-
-
-
-
 
 /// <summary>
 /// 쇼핑몰(DotNetSaleCore) 관련 의존성(종속성) 주입 관련 코드만 따로 모아서 관리

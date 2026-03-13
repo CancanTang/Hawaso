@@ -6,11 +6,8 @@
 
 @inject INoteRepository NoteRepositoryReference
 
-@inject Microsoft.Extensions.Configuration.IConfiguration Configuration
-
 @{
     ViewData["Title"] = "게시판 리스트";
-    bool isSensitiveFieldsVisible = Configuration.GetValue<bool>("IsSensitiveFieldsVisible");
 }
 
 <!-- Page Content -->
@@ -85,7 +82,8 @@
                                 @Html.Raw(BoardLibrary.FuncFileDownSingle(item.Id, item.FileName, item.FileSize.ToString(), "DotNetNote", "/BoardDown/"))
                             </td>
                             <td style="text-align:center;">
-                                @(isSensitiveFieldsVisible ? StringLibrary.CutStringUnicode(item.Name, 5) : "Demo")
+                                @* @Html.DisplayFor(modelItem => item.Name) *@
+                                @StringLibrary.CutStringUnicode(item.Name, 5)
                             </td>
                             <td style="text-align:center; font-size: xx-small;">
                                 @BoardLibrary.FuncShowTime(item.PostDate)

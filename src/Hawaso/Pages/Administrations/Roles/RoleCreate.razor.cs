@@ -1,14 +1,16 @@
-﻿using Microsoft.AspNetCore.Components;
+﻿using Hawaso.Data;
+using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Identity;
 
 namespace Hawaso.Pages.Administrations.Roles;
 
 public partial class RoleCreate
-{
+{        
     [Inject]
-    public NavigationManager NavigationManagerRef { get; set; } = default!;
+    public NavigationManager NavigationManagerRef { get; set; }
 
     [Inject]
-    public RoleManager<ApplicationRole> RoleManager { get; set; } = default!;
+    public RoleManager<ApplicationRole> RoleManager { get; set; }
 
     public ApplicationRoleViewModel ViewModel { get; set; } = new ApplicationRoleViewModel();
 

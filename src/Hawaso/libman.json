@@ -1,14 +1,7 @@
 {
-  "version": "3.0",
+  "version": "1.0",
   "defaultProvider": "cdnjs",
   "libraries": [
-    {
-      "provider": "jsdelivr",
-      "library": "azunt@1.1.1",
-      "files": [ "src/azunt.js", "src/azunt.min.js" ],
-      "destination": "wwwroot/lib/azunt"
-    },
-
     {
       "library": "jquery@3.4.1",
       "files": [ "jquery.js" ],
@@ -29,11 +22,6 @@
       "library": "bootbox.js@5.5.2",
       "destination": "wwwroot/lib/bootbox",
       "files": [ "bootbox.js", "bootbox.min.js" ]
-    },
-    {
-      "library": "jszip@3.10.1",
-      "destination": "wwwroot/lib/jszip",
-      "files": [ "jszip.min.js", "jszip.js" ]
     }
   ]
 }

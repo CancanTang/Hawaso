@@ -1,178 +1,90 @@
-﻿using DocumentFormat.OpenXml;
-using DocumentFormat.OpenXml.Packaging;
-using DocumentFormat.OpenXml.Spreadsheet;
-using System.Globalization;
+﻿using OfficeOpenXml;
+using OfficeOpenXml.Style;
+using System.Drawing;
 using VisualAcademy.Models.Replys;
 
-namespace Hawaso.Apis
+namespace Hawaso.Apis;
+
+public class ReplyDownloadController(
+    IReplyRepository repository,
+    IFileStorageManager fileStorageManager) : Controller
 {
-    public class ReplyDownloadController(
-        IReplyRepository repository,
-        IFileStorageManager fileStorageManager) : Controller
+    /// <summary>
+    /// 게시판 파일 강제 다운로드 기능(/BoardDown/:Id)
+    /// </summary>
+    public async Task<IActionResult> FileDown(int id)
     {
-        private const string ModuleName = "Replys";
+        var model = await repository.GetByIdAsync(id);
 
-        /// <summary>
-        /// 게시판 파일 강제 다운로드 기능(/ReplyDownload/FileDown/:id)
-        /// </summary>
-        [HttpGet]
-        public async Task<IActionResult> FileDown(int id)
+        if (model == null)
         {
-            var model = await repository.GetByIdAsync(id);
-            if (model is null)
-            {
-                return NotFound();
-            }
-
-            if (string.IsNullOrWhiteSpace(model.FileName))
-            {
-                return NotFound();
-            }
-
-            // 원 코드가 "" 컨테이너를 사용하므로 동일하게 유지
-            var fileBytes = await fileStorageManager.DownloadAsync(model.FileName, "");
-            if (fileBytes is { Length: > 0 })
-            {
-                model.DownCount = (model.DownCount ?? 0) + 1;
-                await repository.EditAsync(model);
-
-                var encoded = WebUtility.UrlEncode(model.FileName);
-                return File(fileBytes, "application/octet-stream", encoded);
-            }
-
-            // 저장소에 없으면 placeholder 제공(있을 때)
-            var placeholderPath = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot/images", "file-not-found.png");
-            if (System.IO.File.Exists(placeholderPath))
-            {
-                var placeholderBytes = await System.IO.File.ReadAllBytesAsync(placeholderPath);
-                return File(placeholderBytes, "image/png", "file-not-found.png");
-            }
-
-            return NotFound();
+            return null;
         }
-
-        /// <summary>
-        /// 엑셀 파일 강제 다운로드 기능(/ReplyDownload/ExcelDown) - Open XML SDK 버전
-        /// </summary>
-        [HttpGet]
-        public async Task<IActionResult> ExcelDown()
+        else
         {
-            var results = await repository.GetAllAsync(0, 100);
-
-            var models = (results.Records ?? Enumerable.Empty<Reply>()).ToList();
-            if (models.Count == 0)
+            if (!string.IsNullOrEmpty(model.FileName))
             {
-                return NotFound();
-            }
-
-            byte[] bytes;
-            using (var ms = new MemoryStream())
-            {
-                using (var doc = SpreadsheetDocument.Create(ms, SpreadsheetDocumentType.Workbook, true))
+                byte[] fileBytes = await fileStorageManager.DownloadAsync(model.FileName, "");
+                if (fileBytes != null)
                 {
-                    var wbPart = doc.AddWorkbookPart();
-                    wbPart.Workbook = new Workbook();
+                    // DownCount
+                    model.DownCount = model.DownCount + 1;
+                    await repository.EditAsync(model);
 
-                    var wsPart = wbPart.AddNewPart<WorksheetPart>();
-                    var sheetData = new SheetData();
-                    wsPart.Worksheet = new Worksheet(sheetData);
-
-                    var sheets = wbPart.Workbook.AppendChild(new Sheets());
-                    sheets.Append(new Sheet
-                    {
-                        Id = wbPart.GetIdOfPart(wsPart),
-                        SheetId = 1U,
-                        Name = ModuleName
-                    });
-
-                    // ===== 헤더 =====
-                    // Created, Name, Title, DownCount, FileName
-                    uint headerRowIndex = 1;
-                    var header = new Row { RowIndex = headerRowIndex };
-                    sheetData.Append(header);
-
-                    string[] headers = { "Created", "Name", "Title", "DownCount", "FileName" };
-                    for (int i = 0; i < headers.Length; i++)
-                    {
-                        header.Append(TextCell(Ref(i + 1, (int)headerRowIndex), headers[i]));
-                    }
-
-                    // ===== 데이터 =====
-                    uint rowIndex = 2;
-                    foreach (var m in models)
-                    {
-                        var row = new Row { RowIndex = rowIndex };
-                        sheetData.Append(row);
-
-                        var values = new[]
-                        {
-                            ToLocalDateTimeString(m.Created),
-                            m.Name ?? string.Empty,
-                            m.Title ?? string.Empty,
-                            (m.DownCount ?? 0).ToString(CultureInfo.InvariantCulture),
-                            m.FileName ?? string.Empty
-                        };
-
-                        for (int i = 0; i < values.Length; i++)
-                        {
-                            row.Append(TextCell(Ref(i + 1, (int)rowIndex), values[i]));
-                        }
-
-                        rowIndex++;
-                    }
-
-                    wsPart.Worksheet.Save();
-                    wbPart.Workbook.Save();
+                    return File(fileBytes, "application/octet-stream", model.FileName);
                 }
-
-                bytes = ms.ToArray();
+                else
+                {
+                    return Redirect("/");
+                }
             }
 
-            var fileName = $"{DateTime.Now:yyyyMMddHHmmss}_{ModuleName}.xlsx";
-            return File(
-                bytes,
-                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                fileName);
+            return Redirect("/");
         }
+    }
 
-        // ===== Helpers =====
+    /// <summary>
+    /// 엑셀 파일 강제 다운로드 기능(/ExcelDown)
+    /// </summary>
+    public async Task<IActionResult> ExcelDown()
+    {
+        var results = await repository.GetAllAsync(0, 100);
 
-        private static string ToLocalDateTimeString(object? value)
+        var models = results.Records.ToList();
+
+        if (models != null)
         {
-            // Created가 DateTimeOffset? 또는 DateTime? 어느 쪽이든 대응
-            if (value is DateTimeOffset dto)
+            using (var package = new ExcelPackage())
             {
-                return dto.LocalDateTime.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture);
+                var worksheet = package.Workbook.Worksheets.Add("Replys");
+
+                var tableBody = worksheet.Cells["B2:B2"].LoadFromCollection(
+                    from m in models select new { m.Created, m.Name, m.Title, m.DownCount, m.FileName }
+                    , true);
+
+                var uploadCol = tableBody.Offset(1, 1, models.Count, 1);
+
+                // 그라데이션 효과 부여 
+                var rule = uploadCol.ConditionalFormatting.AddThreeColorScale();
+                rule.LowValue.Color = Color.SkyBlue;
+                rule.MiddleValue.Color = Color.White;
+                rule.HighValue.Color = Color.Red;
+
+                var header = worksheet.Cells["B2:F2"];
+                worksheet.DefaultColWidth = 25;
+                worksheet.Cells[3, 2, models.Count + 2, 2].Style.Numberformat.Format = "yyyy MMM d DDD";
+                tableBody.Style.HorizontalAlignment = ExcelHorizontalAlignment.Left;
+                tableBody.Style.Fill.PatternType = ExcelFillStyle.Solid;
+                tableBody.Style.Fill.BackgroundColor.SetColor(Color.WhiteSmoke);
+                tableBody.Style.Border.BorderAround(ExcelBorderStyle.Medium);
+                header.Style.Font.Bold = true;
+                header.Style.Font.Color.SetColor(Color.White);
+                header.Style.Fill.BackgroundColor.SetColor(Color.DarkBlue);
+
+                return File(package.GetAsByteArray(), "application/octet-stream", $"{DateTime.Now.ToString("yyyyMMddhhmmss")}_Replys.xlsx");
             }
-            if (value is DateTime dt)
-            {
-                return dt.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture);
-            }
-            return value?.ToString() ?? string.Empty;
+
         }
-
-        private static Cell TextCell(string cellRef, string text) =>
-            new Cell
-            {
-                CellReference = cellRef,
-                DataType = CellValues.String,
-                CellValue = new CellValue(text ?? string.Empty)
-            };
-
-        private static string Ref(int col1Based, int row) => $"{ColName(col1Based)}{row}";
-
-        private static string ColName(int index)
-        {
-            // 1->A, 2->B, ... 26->Z, 27->AA ...
-            var dividend = index;
-            string col = string.Empty;
-            while (dividend > 0)
-            {
-                var modulo = (dividend - 1) % 26;
-                col = (char)('A' + modulo) + col;
-                dividend = (dividend - modulo) / 26;
-            }
-            return col;
-        }
+        return Redirect("/");
     }
 }
